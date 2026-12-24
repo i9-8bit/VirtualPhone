@@ -21,6 +21,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 
@@ -1150,6 +1151,32 @@ public class MainActivity extends Activity {
   // WEBSOCKET
   // =========================
 
+  static URI buildWebSocketEndpoint(String serverUrl) throws URISyntaxException {
+    if (serverUrl == null || serverUrl.trim().length() == 0) {
+      throw new URISyntaxException(String.valueOf(serverUrl), "Server URL is required");
+    }
+    URI base = new URI(serverUrl.trim());
+    String scheme = base.getScheme();
+    if (scheme == null || base.getHost() == null || base.getRawUserInfo() != null
+            || base.getRawQuery() != null || base.getRawFragment() != null) {
+      throw new URISyntaxException(serverUrl, "Use a server URL with a hostname and no credentials, query, or fragment");
+    }
+    if (!("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)
+            || "ws".equalsIgnoreCase(scheme) || "wss".equalsIgnoreCase(scheme))) {
+      throw new URISyntaxException(serverUrl, "Only http, https, ws, and wss server URLs are supported");
+    }
+    String path = base.getPath();
+    if (path != null && path.length() > 0 && !"/".equals(path) && !"/ws".equals(path)) {
+      throw new URISyntaxException(serverUrl, "Server URL path must be empty, /, or /ws");
+    }
+    if (base.getPort() == 0 || base.getPort() > 65535) {
+      throw new URISyntaxException(serverUrl, "Server port is invalid");
+    }
+    String wsScheme = ("https".equalsIgnoreCase(scheme) || "wss".equalsIgnoreCase(scheme))
+            ? "wss" : "ws";
+    return new URI(wsScheme, null, base.getHost(), base.getPort(), "/ws", null, null);
+  }
+
   void connect() {
 
     if (server == null || userId == null) {
@@ -1189,17 +1216,7 @@ public class MainActivity extends Activity {
             .commit();
 
     try {
-
-      String wsUrl =
-              serverUrl
-                      .replace("http://", "ws://")
-                      .replace("https://", "wss://");
-
-      if (!wsUrl.endsWith("/ws")) {
-        wsUrl += "/ws";
-      }
-
-      final URI endpoint = URI.create(wsUrl);
+      final URI endpoint = buildWebSocketEndpoint(serverUrl);
 
       // Android 17 requires a runtime permission for direct LAN access.
       if (apiLevel() >= 37
@@ -1213,10 +1230,17 @@ public class MainActivity extends Activity {
         return;
       }
 
+      // Close an earlier connection before replacing it. Old callbacks are
+      // guarded below so they cannot mark the new connection offline.
+      if (ws != null) {
+        try { ws.close(); } catch (Exception ignored) {}
+      }
+
       ws = new WebSocketClient(endpoint) {
 
         @Override
         public void onOpen(ServerHandshake h) {
+          if (ws != this) return;
 
           // On older Android, hostname verification is performed manually here.
           // The platform trust manager still validates the certificate chain.
@@ -1257,12 +1281,13 @@ public class MainActivity extends Activity {
             return;
           }
 
-          ui("Connected");
-          setConnected(true);
+          ui("Authenticating…");
+          setConnected(false);
         }
 
         @Override
         public void onMessage(String s) {
+          if (ws != this) return;
           handle(s);
         }
 
@@ -1285,6 +1310,7 @@ public class MainActivity extends Activity {
                 String r,
                 boolean remote
         ) {
+          if (ws != this) return;
 
           ui("Disconnected" + (r == null || r.length() == 0 ? "" : ": " + r));
           setConnected(false);
@@ -1293,6 +1319,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onError(Exception e) {
+          if (ws != this) return;
 
           final String errorMessage = e.getClass().getSimpleName()
                   + (e.getMessage() == null ? "" : ": " + e.getMessage());
@@ -1318,8 +1345,13 @@ public class MainActivity extends Activity {
           public void run() {
             try {
               int tlsPort = endpoint.getPort() > 0 ? endpoint.getPort() : 443;
-              connectingClient.setSocket(
-                      LegacyTlsSocketFactory.createSocket(endpoint.getHost(), tlsPort));
+              SSLSocket verifiedSocket =
+                      LegacyTlsSocketFactory.createSocket(endpoint.getHost(), tlsPort);
+              if (ws != connectingClient) {
+                try { verifiedSocket.close(); } catch (Exception ignored) {}
+                return;
+              }
+              connectingClient.setSocket(verifiedSocket);
               connectingClient.connect();
             } catch (Exception e) {
               setConnected(false);
@@ -1358,7 +1390,10 @@ public class MainActivity extends Activity {
       String t =
               o.optString("type");
 
-      if (t.equals("call_incoming")) {
+      if (t.equals("ready")) {
+        ui("Connected");
+        setConnected(true);
+      } else if (t.equals("call_incoming")) {
 
         callId =
                 o.optString("callId");
