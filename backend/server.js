@@ -205,14 +205,65 @@ const server = http.createServer(async function (req, res) {
   }
 });
 
-const wss = new WebSocket.Server({ server: server, path: '/ws' });
+const wss = new WebSocket.Server({
+  server: server,
+  path: '/ws',
+  maxPayload: 64 * 1024,
+  perMessageDeflate: false
+});
+
+const heartbeat = setInterval(function () {
+  wss.clients.forEach(function (ws) {
+    if (ws.isAlive === false) {
+      ws.terminate();
+      return;
+    }
+    ws.isAlive = false;
+    ws.ping();
+  });
+}, 30000);
+
+wss.on('close', function () {
+  clearInterval(heartbeat);
+});
+
 wss.on('connection', function (ws) {
   ws.binaryType = 'arraybuffer';
+  ws.isAlive = true;
+  ws.on('pong', function () { ws.isAlive = true; });
+
+  // Unauthenticated idle sockets are closed quickly instead of being kept
+  // open indefinitely by clients that never send the auth packet.
+  const authTimeout = setTimeout(function () {
+    if (!ws.userId) ws.close(4003, 'Authentication timeout');
+  }, 10000);
+
+  // Limit text/control traffic while leaving the binary audio path independent.
+  ws.textWindowStarted = Date.now();
+  ws.textWindowCount = 0;
+
   ws.on('message', function (data, isBinary) {
     try {
+      if (!isBinary) {
+        const now = Date.now();
+        if (now - ws.textWindowStarted >= 10000) {
+          ws.textWindowStarted = now;
+          ws.textWindowCount = 0;
+        }
+        ws.textWindowCount += 1;
+        if (ws.textWindowCount > 100) {
+          ws.close(1008, 'Message rate limit exceeded');
+          return;
+        }
+        if (data.length > 16384) {
+          ws.close(1009, 'Control message too large');
+          return;
+        }
+      }
+
       if (isBinary) {
         const c = ws.callId ? calls.get(ws.callId) : null;
-        if (!c || !ws.userId) return;
+        if (!c || c.state !== 'active' || !ws.userId) return;
         const peer = sockets.get(peerOf(c, ws.userId));
         if (peer && peer.readyState === WebSocket.OPEN) {
           peer.send(data, { binary: true });
@@ -222,10 +273,16 @@ wss.on('connection', function (ws) {
 
       const m = JSON.parse(data.toString());
       if (m.type === 'auth') {
-        if (!users.has(m.userId)) {
+        if (ws.userId && ws.userId !== m.userId) {
+          send(ws, { type: 'error', error: 'auth', message: 'This socket is already authenticated.' });
+          ws.close(4003, 'Authentication identity cannot be changed');
+          return;
+        }
+        if (typeof m.userId !== 'string' || !users.has(m.userId)) {
           send(ws, { type: 'error', error: 'auth', message: 'Account not found. Register again.' });
           return;
         }
+        clearTimeout(authTimeout);
         const old = sockets.get(m.userId);
         if (old && old !== ws) old.close(4001, 'Replaced by a newer connection');
         ws.userId = m.userId;
@@ -302,6 +359,7 @@ wss.on('connection', function (ws) {
     }
   });
   ws.on('close', function () {
+    clearTimeout(authTimeout);
     if (ws.userId && sockets.get(ws.userId) === ws) sockets.delete(ws.userId);
     if (ws.callId) {
       const c = calls.get(ws.callId);
@@ -314,6 +372,9 @@ wss.on('connection', function (ws) {
         }
       }
     }
+  });
+  ws.on('error', function (err) {
+    console.warn('WebSocket client error:', err.message);
   });
 });
 
