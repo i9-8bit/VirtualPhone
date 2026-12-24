@@ -86,7 +86,9 @@ public final class LegacyTlsSocketFactory {
                 try { tcp.close(); } catch (IOException ignored) {}
             }
             if (e instanceof IOException) throw (IOException) e;
-            throw new IOException("Could not establish a verified TLS connection", e);
+            IOException wrapped = new IOException("Could not establish a verified TLS connection");
+            try { wrapped.initCause(e); } catch (Exception ignored) {}
+            throw wrapped;
         }
     }
 
