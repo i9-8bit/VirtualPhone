@@ -49,6 +49,8 @@ def main():
         fail("Failed TLS socket creation may leak an open socket")
     if "Could not establish a verified TLS connection" not in tls:
         fail("Unexpected TLS setup failures are not wrapped with a useful IOException")
+    if "wrapped.initCause(e)" not in tls or 'new IOException("Could not establish a verified TLS connection", e)' in tls:
+        fail("TLS exception wrapping must remain compatible with early Android runtimes")
 
     # Reject malformed or dangerous server URL forms and normalize the
     # accepted HTTP(S)/WS(S) base URL to one /ws endpoint.
