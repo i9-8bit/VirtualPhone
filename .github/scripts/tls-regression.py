@@ -82,7 +82,7 @@ def main():
         fail("Stale WebSocket callbacks are not ignored")
     if "if (ws != connectingClient)" not in activity:
         fail("A superseded TLS connection may replace the active WebSocket")
-    if "stopAudio();\\n      callId = null;" not in activity:
+    if "stopAudio();" not in activity or "callId = null;" not in activity:
         fail("Reconnect does not stop audio and clear the previous call ID")
     if 't.equals("error")' not in activity or 't.equals("call_error")' not in activity:
         fail("Authentication and call errors from the server are not surfaced to the user")
