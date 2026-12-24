@@ -20,9 +20,9 @@ https://github.com/gohoski/Wolfius
 
 The project README states its intended range is Android 1.5–4.4 and describes the proxy as early/unstable. Android 1.0 and 1.1 (API 1–2) are outside that stated range.
 
-**Security warning:** the current Wolfius source sets `wolfSSL_CTX_set_verify(ctx, WOLFSSL_VERIFY_NONE, 0)` for its upstream TLS client context ([source line](https://github.com/gohoski/Wolfius/blob/main/app/src/main/jni/wolfssl_bridge.c#L371)). That disables verification of the remote server certificate in that context. As a result, the app-side certificate check alone cannot protect a connection carried through that proxy from an upstream impersonation attack. Do not use that upstream build with real accounts, private messages, passwords, or other sensitive data unless this behavior is fixed and independently verified.
+**Security warning:** the original upstream Wolfius project still has a trust-verification bypass in its upstream TLS client context. A separate hardening effort is being developed in [my Wolfius fork](https://github.com/i9-8bit/Wolfius/pull/1), including per-installation CA keys and strict upstream certificate/hostname checks. That pull request is still a draft and has not completed runtime security testing. Do not treat either the upstream build or the draft fork as safe for real accounts, passwords, or private data until the fix is tested and reviewed.
 
-VirtualPhone does not embed, fork, or silently install Wolfius. Its legacy TLS setting only makes the app-side handshake compatible with a configured local proxy; it does not repair the proxy's upstream TLS validation.
+VirtualPhone does not embed, fork, or silently install Wolfius. Its legacy TLS setting only makes the app-side handshake compatible with a configured local proxy; it does not repair a proxy's upstream TLS validation. VirtualPhone's own WSS socket factory validates the platform certificate chain and hostname before the WebSocket connection starts.
 
 ## Testing checklist
 
