@@ -46,6 +46,11 @@ public class MainActivity extends Activity {
   EditText server, userId, peerId;
   String savedServerUrl = DEFAULT_SERVER_URL;
   String savedUserId = "";
+
+  // Chat appearance is stored independently from the rest of the app theme.
+  private int chatBackgroundColor = Color.rgb(24, 27, 35);
+  private int outgoingBubbleColor = Color.rgb(55, 105, 145);
+  private int incomingBubbleColor = Color.rgb(43, 47, 57);
   Button[] navButtons;
   TextView status;
   TextView connectionBadge;
@@ -103,6 +108,9 @@ public class MainActivity extends Activity {
       savedServerUrl = DEFAULT_SERVER_URL;
     }
     savedUserId = prefs.getString("userId", "");
+    chatBackgroundColor = prefs.getInt("chatBackgroundColor", Color.rgb(24, 27, 35));
+    outgoingBubbleColor = prefs.getInt("outgoingBubbleColor", Color.rgb(55, 105, 145));
+    incomingBubbleColor = prefs.getInt("incomingBubbleColor", Color.rgb(43, 47, 57));
 
     buildApp();
 
@@ -761,6 +769,8 @@ public class MainActivity extends Activity {
     messageList.setOrientation(
             LinearLayout.VERTICAL
     );
+    messageList.setPadding(dp(10), dp(10), dp(10), dp(10));
+    messageList.setBackgroundDrawable(rounded(chatBackgroundColor, 14));
 
     chatCard.addView(
             messageList,
@@ -1132,6 +1142,46 @@ public class MainActivity extends Activity {
 
     pageContainer.addView(account);
 
+    addSpace(14);
+
+    LinearLayout appearance = card();
+    appearance.addView(text("Chat appearance", 18, TEXT, Typeface.BOLD));
+    addSpaceTo(appearance, 5);
+    appearance.addView(text(
+            "Choose a background and separate colours for each side of the conversation.",
+            13, MUTED, Typeface.NORMAL));
+
+    addSpaceTo(appearance, 12);
+    Button backgroundButton = actionButton("Chat background", CARD2);
+    backgroundButton.setOnClickListener(v -> chooseChatColor(
+            "Chat background", "chatBackgroundColor",
+            new String[]{"Midnight", "Slate", "Warm grey", "Paper", "Forest", "Plum"},
+            new int[]{Color.rgb(24,27,35), Color.rgb(38,43,51), Color.rgb(54,47,42),
+                    Color.rgb(224,218,205), Color.rgb(30,49,43), Color.rgb(48,37,56)},
+            chatBackgroundColor));
+    appearance.addView(backgroundButton);
+
+    addSpaceTo(appearance, 8);
+    Button outgoingButton = actionButton("My message bubbles", CARD2);
+    outgoingButton.setOnClickListener(v -> chooseChatColor(
+            "My message bubbles", "outgoingBubbleColor",
+            new String[]{"Blue", "Teal", "Olive", "Terracotta", "Rose", "Graphite"},
+            new int[]{Color.rgb(55,105,145), Color.rgb(43,112,103), Color.rgb(91,105,57),
+                    Color.rgb(145,79,57), Color.rgb(143,75,94), Color.rgb(75,79,87)},
+            outgoingBubbleColor));
+    appearance.addView(outgoingButton);
+
+    addSpaceTo(appearance, 8);
+    Button incomingButton = actionButton("Other message bubbles", CARD2);
+    incomingButton.setOnClickListener(v -> chooseChatColor(
+            "Other message bubbles", "incomingBubbleColor",
+            new String[]{"Charcoal", "Stone", "Navy", "Pine", "Mauve", "Light grey"},
+            new int[]{Color.rgb(43,47,57), Color.rgb(79,76,69), Color.rgb(39,54,76),
+                    Color.rgb(42,69,57), Color.rgb(83,61,82), Color.rgb(205,207,211)},
+            incomingBubbleColor));
+    appearance.addView(incomingButton);
+    pageContainer.addView(appearance);
+
     addSpace(18);
 
     TextView info = text(
@@ -1485,6 +1535,75 @@ public class MainActivity extends Activity {
     }
   }
 
+
+  // Keep the appearance controls intentionally simple: named colours, no gradients
+  // or decorative effects. The choices work on the older Android builds too.
+  private void chooseChatColor(String title, String preferenceKey,
+                               String[] names, int[] colors, int selectedColor) {
+    final String[] choices = new String[names.length + 1];
+    System.arraycopy(names, 0, choices, 0, names.length);
+    choices[names.length] = "Custom hex colour…";
+
+    int selected = -1;
+    for (int i = 0; i < colors.length; i++) {
+      if (colors[i] == selectedColor) {
+        selected = i;
+        break;
+      }
+    }
+    final int initial = selected;
+    new AlertDialog.Builder(this)
+            .setTitle(title)
+            .setSingleChoiceItems(choices, initial, (dialog, which) -> {
+              if (which == names.length) {
+                dialog.dismiss();
+                showCustomChatColor(title, preferenceKey);
+              } else {
+                saveChatColor(preferenceKey, colors[which]);
+                dialog.dismiss();
+              }
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+  }
+
+  private void showCustomChatColor(String title, String preferenceKey) {
+    final EditText hexInput = input("#RRGGBB");
+    hexInput.setText("#");
+    new AlertDialog.Builder(this)
+            .setTitle("Custom " + title.toLowerCase(java.util.Locale.US))
+            .setMessage("Enter a hex colour, for example #527A91.")
+            .setView(hexInput)
+            .setPositiveButton("Apply", (dialog, which) -> {
+              String value = hexInput.getText().toString().trim();
+              try {
+                if (!value.startsWith("#")) value = "#" + value;
+                int color = Color.parseColor(value);
+                saveChatColor(preferenceKey, color);
+              } catch (IllegalArgumentException e) {
+                Toast.makeText(this, "Use a valid hex colour such as #527A91.",
+                        Toast.LENGTH_LONG).show();
+              }
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+  }
+
+  private void saveChatColor(String preferenceKey, int color) {
+    if ("chatBackgroundColor".equals(preferenceKey)) {
+      chatBackgroundColor = color;
+    } else if ("outgoingBubbleColor".equals(preferenceKey)) {
+      outgoingBubbleColor = color;
+    } else if ("incomingBubbleColor".equals(preferenceKey)) {
+      incomingBubbleColor = color;
+    }
+    getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+            .putInt(preferenceKey, color)
+            .apply();
+    refreshMessages();
+    Toast.makeText(this, "Chat appearance updated.", Toast.LENGTH_SHORT).show();
+  }
+
   // =========================
   // CALL CONTROLS
   // =========================
@@ -1576,6 +1695,7 @@ public class MainActivity extends Activity {
       return;
     }
 
+    messageList.setBackgroundDrawable(rounded(chatBackgroundColor, 14));
     messageList.removeAllViews();
 
     String me = "";
@@ -1629,9 +1749,9 @@ public class MainActivity extends Activity {
       bubble.setBackgroundDrawable(
               rounded(
                       outgoing
-                              ? ACCENT
-                              : CARD2,
-                      18
+                              ? outgoingBubbleColor
+                              : incomingBubbleColor,
+                      16
               )
       );
 
