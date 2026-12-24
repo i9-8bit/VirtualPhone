@@ -1589,6 +1589,13 @@ public class MainActivity extends Activity {
             .show();
   }
 
+  private int readableTextColor(int background) {
+    double luminance = (0.299 * Color.red(background)
+            + 0.587 * Color.green(background)
+            + 0.114 * Color.blue(background)) / 255.0;
+    return luminance > 0.62 ? Color.rgb(25, 27, 31) : Color.WHITE;
+  }
+
   private void saveChatColor(String preferenceKey, int color) {
     if ("chatBackgroundColor".equals(preferenceKey)) {
       chatBackgroundColor = color;
@@ -1599,7 +1606,7 @@ public class MainActivity extends Activity {
     }
     getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .putInt(preferenceKey, color)
-            .apply();
+            .commit();
     refreshMessages();
     Toast.makeText(this, "Chat appearance updated.", Toast.LENGTH_SHORT).show();
   }
@@ -1739,6 +1746,8 @@ public class MainActivity extends Activity {
               Typeface.NORMAL
       );
 
+      bubble.setTextColor(readableTextColor(
+              outgoing ? outgoingBubbleColor : incomingBubbleColor));
       bubble.setPadding(
               dp(14),
               dp(10),
