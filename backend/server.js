@@ -214,6 +214,7 @@ const wss = new WebSocket.Server({
 
 const heartbeat = setInterval(function () {
   wss.clients.forEach(function (ws) {
+    if (ws.readyState !== WebSocket.OPEN) return;
     if (ws.isAlive === false) {
       ws.terminate();
       return;
