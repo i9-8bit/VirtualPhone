@@ -1293,6 +1293,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onMessage(ByteBuffer x) {
+          if (ws != this) return;
 
           byte[] b =
                   new byte[x.remaining()];
@@ -1354,9 +1355,11 @@ public class MainActivity extends Activity {
               connectingClient.setSocket(verifiedSocket);
               connectingClient.connect();
             } catch (Exception e) {
-              setConnected(false);
-              ui("Secure connection failed: " + e.getMessage());
-              try { connectingClient.close(); } catch (Exception ignored) {}
+              if (ws == connectingClient) {
+                setConnected(false);
+                ui("Secure connection failed: " + e.getMessage());
+                try { connectingClient.close(); } catch (Exception ignored) {}
+              }
             }
           }
         }, "VirtualPhone-TLS-connect");
