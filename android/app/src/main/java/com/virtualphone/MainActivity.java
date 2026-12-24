@@ -1237,7 +1237,6 @@ public class MainActivity extends Activity {
       }
 
       ws = new WebSocketClient(endpoint) {
-
         @Override
         public void onOpen(ServerHandshake h) {
           if (ws != this) return;
@@ -1396,6 +1395,19 @@ public class MainActivity extends Activity {
       if (t.equals("ready")) {
         ui("Connected");
         setConnected(true);
+      } else if (t.equals("error")) {
+        final String message = o.optString("message", "Server rejected the connection");
+        ui("Authentication failed: " + message);
+        setConnected(false);
+        runOnUiThread(() -> Toast.makeText(
+                MainActivity.this, message, Toast.LENGTH_LONG).show());
+        if ("auth".equals(o.optString("error")) && ws != null) {
+          ws.close();
+        }
+      } else if (t.equals("call_error")) {
+        final String message = o.optString("error", "Call could not be started");
+        runOnUiThread(() -> Toast.makeText(
+                MainActivity.this, message, Toast.LENGTH_LONG).show());
       } else if (t.equals("call_incoming")) {
 
         callId =
