@@ -12,7 +12,7 @@ Quick Tunnel URLs are temporary and can stop working or change.
 
 The Android 1–3 variants are experimental. They offer TLS 1.0 only on legacy API levels so the app may work through a compatible transparent local TLS proxy; certificate-chain and hostname verification inside VirtualPhone remain enabled. This does not guarantee successful communication with the modern server.
 
-See [Android 1–3 legacy TLS guide](docs/ANDROID_1_TO_3_LEGACY_TLS.md) before testing. In particular, the current upstream [Wolfius project](https://github.com/gohoski/Wolfius) disables verification of the remote server certificate in its upstream TLS client context. Do not send sensitive data through that upstream build unless the issue is fixed and verified.
+See [Android 1–3 legacy TLS guide](docs/ANDROID_1_TO_3_LEGACY_TLS.md) before testing. The original [Wolfius upstream](https://github.com/gohoski/Wolfius) has an upstream certificate-verification bypass. A hardening effort is underway in [my Wolfius fork](https://github.com/i9-8bit/Wolfius/pull/1), but its PR is still draft and runtime security testing is not complete. Do not send sensitive data through either proxy build until the fix is verified.
 
 ## Downloads
 
