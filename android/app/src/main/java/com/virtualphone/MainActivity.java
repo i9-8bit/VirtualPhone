@@ -1230,6 +1230,12 @@ public class MainActivity extends Activity {
         return;
       }
 
+      // Stop any previous call before replacing its signaling connection.
+      stopAudio();
+      callId = null;
+      setConnected(false);
+      ui("Connecting…");
+
       // Close an earlier connection before replacing it. Old callbacks are
       // guarded below so they cannot mark the new connection offline.
       if (ws != null) {
