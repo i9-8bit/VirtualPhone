@@ -27,3 +27,7 @@ These are debug-signed preview APKs for testing, not the official signed Alpha r
 The all-version compatibility ZIP is a debug-signed test build, not the official signed release. The repository now includes an official release workflow that produces individually downloadable signed APKs for Android 1–17 once the repository signing secrets are configured. Follow [OFFICIAL_ANDROID_RELEASE.md](docs/OFFICIAL_ANDROID_RELEASE.md) for the exact steps. The workflow deliberately fails instead of publishing unsigned APKs when the signing secrets are missing.
 
 The Android 1–3 networking path remains experimental and has not been verified on physical devices. A stable release signature does not mean every legacy OS/device has been tested.
+
+## Connection security
+
+See [connection and backend security notes](docs/CONNECTION_SECURITY.md) for TLS behavior, WebSocket safeguards, and current prototype limitations.
