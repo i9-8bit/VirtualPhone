@@ -34,11 +34,11 @@ def main():
         fail("Host-aware layered TLS socket creation is missing")
 
     # The custom pre-authenticated socket must be installed before WebSocket connect().
-    install = activity.find("connectingClient.setSocket(")
-    factory = activity.find("LegacyTlsSocketFactory.createSocket(", install)
-    connect = activity.find("connectingClient.connect()", factory)
-    if min(install, factory, connect) < 0 or not install < factory < connect:
-        fail("WSS socket must be installed before WebSocketClient.connect()")
+    factory = activity.find("LegacyTlsSocketFactory.createSocket(")
+    install = activity.find("connectingClient.setSocket(", factory)
+    connect = activity.find("connectingClient.connect()", install)
+    if min(install, factory, connect) < 0 or not factory < install < connect:
+        fail("Verified WSS socket must be installed before WebSocketClient.connect()")
 
     if "TLSv1.3" not in tls or "TLSv1.2" not in tls or "TLSv1" not in tls:
         fail("Expected version-specific TLS protocol selection is missing")
