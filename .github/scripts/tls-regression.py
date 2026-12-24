@@ -43,7 +43,45 @@ def main():
     if "TLSv1.3" not in tls or "TLSv1.2" not in tls or "TLSv1" not in tls:
         fail("Expected version-specific TLS protocol selection is missing")
 
-    print("VirtualPhone WSS TLS regression checks passed.")
+    # TLS socket creation must close either the layered TLS socket or raw TCP
+    # socket on every failure, including runtime exceptions.
+    if "catch (Exception e)" not in tls or "ssl.close()" not in tls:
+        fail("Failed TLS socket creation may leak an open socket")
+    if "Could not establish a verified TLS connection" not in tls:
+        fail("Unexpected TLS setup failures are not wrapped with a useful IOException")
+
+    # Reject malformed or dangerous server URL forms and normalize the
+    # accepted HTTP(S)/WS(S) base URL to one /ws endpoint.
+    for required in (
+        "buildWebSocketEndpoint(String serverUrl)",
+        "base.getRawUserInfo() != null",
+        "base.getRawQuery() != null",
+        "base.getRawFragment() != null",
+        "Only http, https, ws, and wss server URLs are supported",
+        '"/ws"',
+        'return new URI(wsScheme, null, base.getHost(), base.getPort(), "/ws", null, null)'
+    ):
+        if required not in activity:
+            fail("Server URL validation/normalization is missing: " + required)
+
+    # A socket is not online until the server accepts the user ID and sends
+    # its protocol-level ready event.
+    ready = activity.find('if (t.equals("ready"))')
+    connected = activity.find('ui("Connected")', ready)
+    premature = activity.find('ui("Connected")', activity.find("void connect()"))
+    if ready < 0 or connected < 0:
+        fail("Server authentication ready event is not handled")
+    on_open = activity.find("public void onOpen(ServerHandshake h)")
+    auth = activity.find('auth.put("type", "auth")', on_open)
+    auth_status = activity.find('ui("Authenticating…")', auth)
+    if min(on_open, auth, auth_status) < 0 or not auth < auth_status:
+        fail("Connection UI must show authenticating until server sends ready")
+    if "if (ws != this) return;" not in activity:
+        fail("Stale WebSocket callbacks are not ignored")
+    if "if (ws != connectingClient)" not in activity:
+        fail("A superseded TLS connection may replace the active WebSocket")
+
+    print("VirtualPhone WSS TLS and connection regression checks passed.")
 
 if __name__ == "__main__":
     try:
