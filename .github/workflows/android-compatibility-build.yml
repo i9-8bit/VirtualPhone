@@ -20,6 +20,11 @@ jobs:
       - name: Run WSS TLS regression checks
         run: python3 .github/scripts/tls-regression.py
 
+      - name: Check backend syntax and WebSocket security
+        run: |
+          node --check backend/server.js
+          python3 .github/scripts/backend-regression.py
+
       - name: Set up Java 17
         uses: actions/setup-java@v5
         with:
