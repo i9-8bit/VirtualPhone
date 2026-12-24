@@ -30,10 +30,11 @@ public final class LegacyTlsSocketFactory {
         }
 
         Socket tcp = new Socket();
+        SSLSocket ssl = null;
         try {
             tcp.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT_MS);
             SSLSocketFactory delegate = (SSLSocketFactory) SSLSocketFactory.getDefault();
-            SSLSocket ssl = (SSLSocket) delegate.createSocket(tcp, host, port, true);
+            ssl = (SSLSocket) delegate.createSocket(tcp, host, port, true);
 
             String[] supported = ssl.getSupportedProtocols();
             List<String> enabled = new ArrayList<String>();
@@ -78,9 +79,14 @@ public final class LegacyTlsSocketFactory {
             }
             ssl.setSoTimeout(0);
             return ssl;
-        } catch (IOException e) {
-            try { tcp.close(); } catch (IOException ignored) {}
-            throw e;
+        } catch (Exception e) {
+            if (ssl != null) {
+                try { ssl.close(); } catch (IOException ignored) {}
+            } else {
+                try { tcp.close(); } catch (IOException ignored) {}
+            }
+            if (e instanceof IOException) throw (IOException) e;
+            throw new IOException("Could not establish a verified TLS connection", e);
         }
     }
 
