@@ -11,7 +11,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.SeekBar;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -1239,19 +1238,30 @@ public class MainActivity extends Activity {
     card.addView(reset);
     addSpaceTo(card, 8);
     card.addView(text("Photo dimming", 13, MUTED, Typeface.NORMAL));
-    SeekBar dim = new SeekBar(this);
-    dim.setMax(85);
-    dim.setProgress(backgroundDim);
-    dim.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-      public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-        backgroundDim = progress;
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putInt("backgroundDim", progress).commit();
-        applyAppBackground();
-      }
-      public void onStartTrackingTouch(SeekBar bar) {}
-      public void onStopTrackingTouch(SeekBar bar) {}
+    LinearLayout dimControls = new LinearLayout(this);
+    dimControls.setOrientation(LinearLayout.HORIZONTAL);
+    dimControls.setGravity(Gravity.CENTER_VERTICAL);
+    final TextView dimLabel = text("Photo dimming: " + backgroundDim + "%", 13, MUTED, Typeface.NORMAL);
+    dimControls.addView(dimLabel, new LinearLayout.LayoutParams(0, dp(48), 1));
+    Button dimDown = actionButton("−", CARD2);
+    dimDown.setOnClickListener(v -> {
+      backgroundDim = Math.max(0, backgroundDim - 10);
+      getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putInt("backgroundDim", backgroundDim).commit();
+      dimLabel.setText("Photo dimming: " + backgroundDim + "%");
+      applyAppBackground();
     });
-    card.addView(dim, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)));
+    dimControls.addView(dimDown, new LinearLayout.LayoutParams(dp(58), dp(44)));
+    Button dimUp = actionButton("+", CARD2);
+    dimUp.setOnClickListener(v -> {
+      backgroundDim = Math.min(85, backgroundDim + 10);
+      getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putInt("backgroundDim", backgroundDim).commit();
+      dimLabel.setText("Photo dimming: " + backgroundDim + "%");
+      applyAppBackground();
+    });
+    LinearLayout.LayoutParams dimUpParams = new LinearLayout.LayoutParams(dp(58), dp(44));
+    dimUpParams.setMargins(dp(8), 0, 0, 0);
+    dimControls.addView(dimUp, dimUpParams);
+    card.addView(dimControls);
     addSpaceTo(card, 8);
     Button framing = actionButton(backgroundFit ? "Photo framing: Fit entire photo" : "Photo framing: Fill screen", CARD2);
     framing.setOnClickListener(v -> {
