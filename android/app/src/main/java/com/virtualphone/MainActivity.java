@@ -3,6 +3,18 @@ package com.virtualphone;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.SeekBar;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -41,8 +53,15 @@ public class MainActivity extends Activity {
   // =========================
 
   private static final String DEFAULT_SERVER_URL =
-          "https://clan-rounds-bug-genealogy.trycloudflare.com";
+          "https://perfectly-meter-avoiding-counter.trycloudflare.com";
   private static final String PREFS_NAME = "virtualphone_preferences";
+  private static final int REQUEST_BACKGROUND_IMAGE = 4812;
+  private static final String MESSAGE_CHANNEL_ID = "virtualphone_messages";
+  private FrameLayout appFrame;
+  private ImageView backgroundImage;
+  private View dimOverlay;
+  private String backgroundPreset = "midnight";
+  private int backgroundDim = 55;
 
   EditText server, userId, peerId;
   String savedServerUrl = DEFAULT_SERVER_URL;
@@ -104,8 +123,11 @@ public class MainActivity extends Activity {
       savedServerUrl = DEFAULT_SERVER_URL;
     }
     savedUserId = prefs.getString("userId", "");
+    backgroundPreset = prefs.getString("backgroundPreset", "midnight");
+    backgroundDim = prefs.getInt("backgroundDim", 55);
 
     buildApp();
+    requestNotificationPermissionIfNeeded();
 
     if (apiLevel() >= 23 &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -201,12 +223,19 @@ public class MainActivity extends Activity {
 
   void buildApp() {
 
+    appFrame = new FrameLayout(this);
+    appFrame.setBackgroundColor(BG);
+    backgroundImage = new ImageView(this);
+    backgroundImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+    appFrame.addView(backgroundImage, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    dimOverlay = new View(this);
+    appFrame.addView(dimOverlay, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
-    root.setBackgroundDrawable(new GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{Color.rgb(13, 19, 33), BG}
-    ));
+    root.setBackgroundColor(Color.TRANSPARENT);
 
     // ---------- TOP ----------
     LinearLayout top = new LinearLayout(this);
@@ -219,7 +248,7 @@ public class MainActivity extends Activity {
 
     TextView appName = text(
             "VirtualPhone",
-            25,
+            22,
             TEXT,
             Typeface.BOLD
     );
@@ -264,12 +293,9 @@ public class MainActivity extends Activity {
     root.addView(top);
 
     android.view.View accentRule = new android.view.View(this);
-    accentRule.setBackgroundDrawable(new GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[]{ACCENT, PURPLE, GREEN}
-    ));
+    accentRule.setBackgroundColor(Color.rgb(48, 105, 150));
     root.addView(accentRule, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
 
     // ---------- CONTENT ----------
     ScrollView scroll = new ScrollView(this);
@@ -359,7 +385,10 @@ public class MainActivity extends Activity {
       root.requestApplyInsets();
     }
 
-    setContentView(root);
+    appFrame.addView(root, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    setContentView(appFrame);
+    applyAppBackground();
 
     showPage(0);
   }
@@ -439,12 +468,7 @@ public class MainActivity extends Activity {
     addSpace(6);
 
     LinearLayout hero = card();
-    GradientDrawable heroBackground = new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            new int[]{Color.rgb(22, 46, 75), Color.rgb(40, 31, 71)}
-    );
-    heroBackground.setCornerRadius(dp(24));
-    hero.setBackgroundDrawable(heroBackground);
+    hero.setBackgroundDrawable(rounded(CARD2, 16));
 
     TextView heroTag = text(
             "VOICE  •  CHAT  •  CONNECT",
@@ -457,7 +481,7 @@ public class MainActivity extends Activity {
 
     TextView welcome = text(
             "Your phone,\nconnected.",
-            29,
+            26,
             TEXT,
             Typeface.BOLD
     );
@@ -1133,6 +1157,9 @@ public class MainActivity extends Activity {
 
     pageContainer.addView(account);
 
+    addSpace(14);
+    backgroundSettingsCard();
+
     addSpace(18);
 
     TextView info = text(
@@ -1145,6 +1172,124 @@ public class MainActivity extends Activity {
     info.setGravity(Gravity.CENTER);
 
     pageContainer.addView(info);
+  }
+
+  // =========================
+  // BACKGROUND CUSTOMIZATION
+  // =========================
+
+  private void backgroundSettingsCard() {
+    LinearLayout card = card();
+    card.addView(text("Appearance", 18, TEXT, Typeface.BOLD));
+    addSpaceTo(card, 6);
+    card.addView(text("Choose a built-in look or use a photo from your gallery.", 13, MUTED, Typeface.NORMAL));
+    addSpaceTo(card, 12);
+    String[] names = {"Midnight", "Slate", "Ocean", "Forest"};
+    String[] values = {"midnight", "slate", "ocean", "forest"};
+    for (int i = 0; i < names.length; i++) {
+      final String value = values[i];
+      Button preset = actionButton(names[i], value.equals(backgroundPreset) ? ACCENT : CARD2);
+      preset.setOnClickListener(v -> {
+        backgroundPreset = value;
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString("backgroundPreset", value).commit();
+        applyAppBackground();
+        showPage(5);
+      });
+      card.addView(preset);
+      addSpaceTo(card, 6);
+    }
+    Button photo = actionButton("Choose photo", ACCENT);
+    photo.setOnClickListener(v -> chooseBackgroundPhoto());
+    card.addView(photo);
+    addSpaceTo(card, 6);
+    Button reset = actionButton("Restore default background", CARD2);
+    reset.setOnClickListener(v -> {
+      backgroundPreset = "midnight";
+      new File(getFilesDir(), "virtualphone-background.jpg").delete();
+      getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString("backgroundPreset", backgroundPreset).commit();
+      applyAppBackground();
+      showPage(5);
+    });
+    card.addView(reset);
+    addSpaceTo(card, 8);
+    card.addView(text("Photo dimming", 13, MUTED, Typeface.NORMAL));
+    SeekBar dim = new SeekBar(this);
+    dim.setMax(85);
+    dim.setProgress(backgroundDim);
+    dim.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+      public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+        backgroundDim = progress;
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putInt("backgroundDim", progress).commit();
+        applyAppBackground();
+      }
+      public void onStartTrackingTouch(SeekBar bar) {}
+      public void onStopTrackingTouch(SeekBar bar) {}
+    });
+    card.addView(dim, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)));
+    pageContainer.addView(card);
+  }
+
+  private void chooseBackgroundPhoto() {
+    try {
+      Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+      pick.setType("image/*");
+      pick.addCategory(Intent.CATEGORY_OPENABLE);
+      startActivityForResult(Intent.createChooser(pick, "Choose background photo"), REQUEST_BACKGROUND_IMAGE);
+    } catch (Exception e) {
+      Toast.makeText(this, "No gallery app is available.", Toast.LENGTH_LONG).show();
+    }
+  }
+
+  @Override
+  protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    super.onActivityResult(requestCode, resultCode, data);
+    if (requestCode != REQUEST_BACKGROUND_IMAGE || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+    InputStream in = null;
+    FileOutputStream out = null;
+    try {
+      in = getContentResolver().openInputStream(data.getData());
+      Bitmap bitmap = BitmapFactory.decodeStream(in);
+      if (bitmap == null) throw new Exception("The selected image could not be opened.");
+      File target = new File(getFilesDir(), "virtualphone-background.jpg");
+      out = new FileOutputStream(target);
+      bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out);
+      out.flush();
+      bitmap.recycle();
+      backgroundPreset = "photo";
+      getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString("backgroundPreset", "photo").commit();
+      applyAppBackground();
+      showPage(5);
+    } catch (Exception e) {
+      Toast.makeText(this, "Could not save that photo: " + e.getMessage(), Toast.LENGTH_LONG).show();
+    } finally {
+      try { if (in != null) in.close(); } catch (Exception ignored) {}
+      try { if (out != null) out.close(); } catch (Exception ignored) {}
+    }
+  }
+
+  private void applyAppBackground() {
+    if (appFrame == null || backgroundImage == null || dimOverlay == null) return;
+    File photo = new File(getFilesDir(), "virtualphone-background.jpg");
+    if ("photo".equals(backgroundPreset) && photo.exists()) {
+      Bitmap bitmap = BitmapFactory.decodeFile(photo.getAbsolutePath());
+      if (bitmap != null) {
+        backgroundImage.setImageBitmap(bitmap);
+        backgroundImage.setVisibility(View.VISIBLE);
+        appFrame.setBackgroundColor(Color.BLACK);
+      } else {
+        backgroundImage.setImageDrawable(null);
+        backgroundImage.setVisibility(View.GONE);
+      }
+    } else {
+      backgroundImage.setImageDrawable(null);
+      backgroundImage.setVisibility(View.GONE);
+      int color = BG;
+      if ("slate".equals(backgroundPreset)) color = Color.rgb(22, 27, 36);
+      else if ("ocean".equals(backgroundPreset)) color = Color.rgb(8, 28, 45);
+      else if ("forest".equals(backgroundPreset)) color = Color.rgb(13, 34, 29);
+      appFrame.setBackgroundColor(color);
+    }
+    dimOverlay.setBackgroundColor(Color.argb("photo".equals(backgroundPreset) ? Math.max(0, Math.min(85, backgroundDim)) * 255 / 100 : 0, 0, 0, 0));
   }
 
   // =========================
@@ -1385,6 +1530,75 @@ public class MainActivity extends Activity {
   }
 
   // =========================
+  // MESSAGE NOTIFICATIONS
+  // =========================
+
+  private void requestNotificationPermissionIfNeeded() {
+    if (apiLevel() >= 33) {
+      try {
+        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+          requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 8);
+        }
+      } catch (Exception ignored) {}
+    }
+  }
+
+  private void showMessageNotification(String from, String body) {
+    try {
+      if (apiLevel() >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return;
+      NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+      if (manager == null) return;
+      if (apiLevel() >= 26) {
+        Class<?> channelClass = Class.forName("android.app.NotificationChannel");
+        Object channel = channelClass.getConstructor(String.class, CharSequence.class, int.class)
+                .newInstance(MESSAGE_CHANNEL_ID, "Messages", 4);
+        channelClass.getMethod("enableVibration", boolean.class).invoke(channel, true);
+        channelClass.getMethod("setVibrationPattern", long[].class).invoke(channel, new Object[]{new long[]{0, 250, 120, 250}});
+        manager.getClass().getMethod("createNotificationChannel", channelClass).invoke(manager, channel);
+      }
+      Intent open = new Intent(this, MainActivity.class);
+      open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+      int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+      if (apiLevel() >= 23) flags |= 0x04000000;
+      PendingIntent pending = PendingIntent.getActivity(this, 42, open, flags);
+      String title = "Message from " + from;
+      if (apiLevel() >= 11) {
+        Class<?> builderClass = Class.forName("android.app.Notification$Builder");
+        Object builder;
+        if (apiLevel() >= 26) builder = builderClass.getConstructor(android.content.Context.class, String.class).newInstance(this, MESSAGE_CHANNEL_ID);
+        else builder = builderClass.getConstructor(android.content.Context.class).newInstance(this);
+        builderClass.getMethod("setSmallIcon", int.class).invoke(builder, com.virtualphone.i9.R.drawable.ic_virtualphone_legacy);
+        builderClass.getMethod("setContentTitle", CharSequence.class).invoke(builder, title);
+        builderClass.getMethod("setContentText", CharSequence.class).invoke(builder, body);
+        builderClass.getMethod("setContentIntent", PendingIntent.class).invoke(builder, pending);
+        builderClass.getMethod("setAutoCancel", boolean.class).invoke(builder, true);
+        if (apiLevel() >= 16) {
+          Class<?> styleClass = Class.forName("android.app.Notification$BigTextStyle");
+          Object style = styleClass.getConstructor(builderClass).newInstance(builder);
+          styleClass.getMethod("bigText", CharSequence.class).invoke(style, body);
+          builderClass.getMethod("setStyle", Class.forName("android.app.Notification$Style")).invoke(builder, style);
+        }
+        if (apiLevel() < 26) {
+          builderClass.getMethod("setDefaults", int.class).invoke(builder, 7);
+          builderClass.getMethod("setVibrate", long[].class).invoke(builder, new Object[]{new long[]{0, 250, 120, 250}});
+        }
+        Notification notification = (Notification) (apiLevel() >= 16
+                ? builderClass.getMethod("build").invoke(builder)
+                : builderClass.getMethod("getNotification").invoke(builder));
+        manager.notify(2201, notification);
+      } else {
+        Notification notification = new Notification(com.virtualphone.i9.R.drawable.ic_virtualphone_legacy, title, System.currentTimeMillis());
+        notification.flags |= Notification.FLAG_AUTO_CANCEL;
+        notification.defaults = Notification.DEFAULT_ALL;
+        notification.contentIntent = pending;
+        manager.notify(2201, notification);
+      }
+    } catch (Exception e) {
+      android.util.Log.w("VirtualPhone", "Could not show message notification", e);
+    }
+  }
+
+  // =========================
   // INCOMING / CALL STATE
   // =========================
 
@@ -1496,11 +1710,7 @@ public class MainActivity extends Activity {
           refreshMessages();
 
           if (currentPage != 2) {
-            Toast.makeText(
-                    MainActivity.this,
-                    "New message from " + from,
-                    Toast.LENGTH_LONG
-            ).show();
+            showMessageNotification(from, body);
           }
         });
 
@@ -1995,13 +2205,13 @@ public class MainActivity extends Activity {
     );
 
     l.setPadding(
-            dp(18),
-            dp(18),
-            dp(18),
-            dp(18)
+            dp(15),
+            dp(15),
+            dp(15),
+            dp(15)
     );
 
-    GradientDrawable cardBackground = rounded(CARD, 24);
+    GradientDrawable cardBackground = rounded(CARD, 16);
     cardBackground.setStroke(dp(1), Color.rgb(39, 48, 67));
     l.setBackgroundDrawable(cardBackground);
 
