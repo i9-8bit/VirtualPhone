@@ -54,6 +54,8 @@ public class MainActivity extends Activity {
 
   private static final String DEFAULT_SERVER_URL =
           "https://perfectly-meter-avoiding-counter.trycloudflare.com";
+  private static final String PREVIOUS_DEFAULT_SERVER_URL =
+          "https://clan-rounds-bug-genealogy.trycloudflare.com";
   private static final String PREFS_NAME = "virtualphone_preferences";
   private static final int REQUEST_BACKGROUND_IMAGE = 4812;
   private static final String MESSAGE_CHANNEL_ID = "virtualphone_messages";
@@ -121,7 +123,8 @@ public class MainActivity extends Activity {
     android.content.SharedPreferences prefs =
             getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
     savedServerUrl = prefs.getString("serverUrl", DEFAULT_SERVER_URL);
-    if (savedServerUrl == null || savedServerUrl.trim().length() == 0) {
+    if (savedServerUrl == null || savedServerUrl.trim().length() == 0
+            || PREVIOUS_DEFAULT_SERVER_URL.equals(savedServerUrl.trim())) {
       savedServerUrl = DEFAULT_SERVER_URL;
     }
     savedUserId = prefs.getString("userId", "");
@@ -1279,8 +1282,20 @@ public class MainActivity extends Activity {
     InputStream in = null;
     FileOutputStream out = null;
     try {
+      BitmapFactory.Options bounds = new BitmapFactory.Options();
+      bounds.inJustDecodeBounds = true;
       in = getContentResolver().openInputStream(data.getData());
-      Bitmap bitmap = BitmapFactory.decodeStream(in);
+      BitmapFactory.decodeStream(in, null, bounds);
+      in.close();
+      in = null;
+      int targetW = Math.max(1, getResources().getDisplayMetrics().widthPixels * 2);
+      int targetH = Math.max(1, getResources().getDisplayMetrics().heightPixels * 2);
+      int sample = 1;
+      while (bounds.outWidth / (sample * 2) > targetW || bounds.outHeight / (sample * 2) > targetH) sample *= 2;
+      BitmapFactory.Options decode = new BitmapFactory.Options();
+      decode.inSampleSize = sample;
+      in = getContentResolver().openInputStream(data.getData());
+      Bitmap bitmap = BitmapFactory.decodeStream(in, null, decode);
       if (bitmap == null) throw new Exception("The selected image could not be opened.");
       File target = new File(getFilesDir(), "virtualphone-background.jpg");
       out = new FileOutputStream(target);
@@ -1309,7 +1324,7 @@ public class MainActivity extends Activity {
       int targetW = Math.max(1, getResources().getDisplayMetrics().widthPixels * 2);
       int targetH = Math.max(1, getResources().getDisplayMetrics().heightPixels * 2);
       int sample = 1;
-      while (options.outWidth / (sample * 2) >= targetW && options.outHeight / (sample * 2) >= targetH) sample *= 2;
+      while (options.outWidth / (sample * 2) > targetW || options.outHeight / (sample * 2) > targetH) sample *= 2;
       options.inJustDecodeBounds = false;
       options.inSampleSize = sample;
       Bitmap bitmap = BitmapFactory.decodeFile(photo.getAbsolutePath(), options);
