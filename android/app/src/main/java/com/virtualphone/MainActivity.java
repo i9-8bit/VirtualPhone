@@ -1567,7 +1567,7 @@ public class MainActivity extends Activity {
         Object builder;
         if (apiLevel() >= 26) builder = builderClass.getConstructor(android.content.Context.class, String.class).newInstance(this, MESSAGE_CHANNEL_ID);
         else builder = builderClass.getConstructor(android.content.Context.class).newInstance(this);
-        builderClass.getMethod("setSmallIcon", int.class).invoke(builder, com.virtualphone.i9.R.drawable.ic_virtualphone_legacy);
+        builderClass.getMethod("setSmallIcon", int.class).invoke(builder, android.R.drawable.ic_dialog_email);
         builderClass.getMethod("setContentTitle", CharSequence.class).invoke(builder, title);
         builderClass.getMethod("setContentText", CharSequence.class).invoke(builder, body);
         builderClass.getMethod("setContentIntent", PendingIntent.class).invoke(builder, pending);
@@ -1578,6 +1578,8 @@ public class MainActivity extends Activity {
           styleClass.getMethod("bigText", CharSequence.class).invoke(style, body);
           builderClass.getMethod("setStyle", Class.forName("android.app.Notification$Style")).invoke(builder, style);
         }
+        if (apiLevel() >= 16) builderClass.getMethod("setPriority", int.class).invoke(builder, 2);
+        if (apiLevel() >= 21) builderClass.getMethod("setCategory", String.class).invoke(builder, "msg");
         if (apiLevel() < 26) {
           builderClass.getMethod("setDefaults", int.class).invoke(builder, 7);
           builderClass.getMethod("setVibrate", long[].class).invoke(builder, new Object[]{new long[]{0, 250, 120, 250}});
@@ -1587,7 +1589,7 @@ public class MainActivity extends Activity {
                 : builderClass.getMethod("getNotification").invoke(builder));
         manager.notify(2201, notification);
       } else {
-        Notification notification = new Notification(com.virtualphone.i9.R.drawable.ic_virtualphone_legacy, title, System.currentTimeMillis());
+        Notification notification = new Notification(android.R.drawable.ic_dialog_email, title, System.currentTimeMillis());
         notification.flags |= Notification.FLAG_AUTO_CANCEL;
         notification.defaults = Notification.DEFAULT_ALL;
         notification.contentIntent = pending;
