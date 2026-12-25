@@ -6,7 +6,7 @@ VirtualPhone Android app downloads and source.
 
 The `compat/android-4-to-17-baseline` branch builds versioned standalone APKs for Android 1 through Android 17. The APK pack includes the improved UI and prefilled Quick Tunnel server URL:
 
-`https://clan-rounds-bug-genealogy.trycloudflare.com`
+`https://perfectly-meter-avoiding-counter.trycloudflare.com`
 
 Quick Tunnel URLs are temporary and can stop working or change.
 
