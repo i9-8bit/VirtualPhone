@@ -141,7 +141,7 @@ jobs:
           and docs/ANDROID_1_TO_3_LEGACY_TLS.md with setup and security notes.
           VirtualPhone itself validates the server certificate chain and hostname.
           The ZIP also contains Source/VirtualPhone-v1.2-Full-Source.zip,
-          the full repository source used to build this entire set. All APKs prefill the Quick Tunnel URL https://clan-rounds-bug-genealogy.trycloudflare.com. Cloudflare Quick Tunnel URLs are temporary and may change; recreate the tunnel and update Settings if the address expires. This is a testing setup, not a production-secure server.
+          the full repository source used to build this entire set. All APKs prefill the Quick Tunnel URL https://perfectly-meter-avoiding-counter.trycloudflare.com. Cloudflare Quick Tunnel URLs are temporary and may change; recreate the tunnel and update Settings if the address expires. This is a testing setup, not a production-secure server.
 
           Test the APK on the actual hardware/OS before relying on it. A
           successful build is not the same thing as a physical-device test.
