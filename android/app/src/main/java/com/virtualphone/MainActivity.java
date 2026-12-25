@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
   private View dimOverlay;
   private String backgroundPreset = "midnight";
   private int backgroundDim = 55;
+  private boolean backgroundFit = false;
   private boolean activityVisible = false;
 
   EditText server, userId, peerId;
@@ -126,6 +127,7 @@ public class MainActivity extends Activity {
     savedUserId = prefs.getString("userId", "");
     backgroundPreset = prefs.getString("backgroundPreset", "midnight");
     backgroundDim = prefs.getInt("backgroundDim", 55);
+    backgroundFit = prefs.getBoolean("backgroundFit", false);
 
     buildApp();
     if (getIntent() != null && getIntent().getBooleanExtra("openMessages", false)) showPage(2);
@@ -1247,6 +1249,15 @@ public class MainActivity extends Activity {
       public void onStopTrackingTouch(SeekBar bar) {}
     });
     card.addView(dim, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)));
+    addSpaceTo(card, 8);
+    Button framing = actionButton(backgroundFit ? "Photo framing: Fit entire photo" : "Photo framing: Fill screen", CARD2);
+    framing.setOnClickListener(v -> {
+      backgroundFit = !backgroundFit;
+      getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putBoolean("backgroundFit", backgroundFit).commit();
+      applyAppBackground();
+      showPage(5);
+    });
+    card.addView(framing);
     pageContainer.addView(card);
   }
 
@@ -1292,9 +1303,19 @@ public class MainActivity extends Activity {
     if (appFrame == null || backgroundImage == null || dimOverlay == null) return;
     File photo = new File(getFilesDir(), "virtualphone-background.jpg");
     if ("photo".equals(backgroundPreset) && photo.exists()) {
-      Bitmap bitmap = BitmapFactory.decodeFile(photo.getAbsolutePath());
+      BitmapFactory.Options options = new BitmapFactory.Options();
+      options.inJustDecodeBounds = true;
+      BitmapFactory.decodeFile(photo.getAbsolutePath(), options);
+      int targetW = Math.max(1, getResources().getDisplayMetrics().widthPixels * 2);
+      int targetH = Math.max(1, getResources().getDisplayMetrics().heightPixels * 2);
+      int sample = 1;
+      while (options.outWidth / (sample * 2) >= targetW && options.outHeight / (sample * 2) >= targetH) sample *= 2;
+      options.inJustDecodeBounds = false;
+      options.inSampleSize = sample;
+      Bitmap bitmap = BitmapFactory.decodeFile(photo.getAbsolutePath(), options);
       if (bitmap != null) {
         backgroundImage.setImageBitmap(bitmap);
+        backgroundImage.setScaleType(backgroundFit ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
         backgroundImage.setVisibility(View.VISIBLE);
         appFrame.setBackgroundColor(Color.BLACK);
       } else {
@@ -2235,7 +2256,7 @@ public class MainActivity extends Activity {
             dp(15)
     );
 
-    GradientDrawable cardBackground = rounded(CARD, 16);
+    GradientDrawable cardBackground = rounded(Color.argb(226, 20, 23, 33), 16);
     cardBackground.setStroke(dp(1), Color.rgb(39, 48, 67));
     l.setBackgroundDrawable(cardBackground);
 
