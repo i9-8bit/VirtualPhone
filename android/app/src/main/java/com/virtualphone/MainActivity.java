@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
   private View dimOverlay;
   private String backgroundPreset = "midnight";
   private int backgroundDim = 55;
+  private boolean activityVisible = false;
 
   EditText server, userId, peerId;
   String savedServerUrl = DEFAULT_SERVER_URL;
@@ -127,6 +128,7 @@ public class MainActivity extends Activity {
     backgroundDim = prefs.getInt("backgroundDim", 55);
 
     buildApp();
+    if (getIntent() != null && getIntent().getBooleanExtra("openMessages", false)) showPage(2);
     requestNotificationPermissionIfNeeded();
 
     if (apiLevel() >= 23 &&
@@ -138,6 +140,25 @@ public class MainActivity extends Activity {
               7
       );
     }
+  }
+
+  @Override
+  protected void onResume() {
+    super.onResume();
+    activityVisible = true;
+  }
+
+  @Override
+  protected void onPause() {
+    activityVisible = false;
+    super.onPause();
+  }
+
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    setIntent(intent);
+    if (intent != null && intent.getBooleanExtra("openMessages", false)) showPage(2);
   }
 
   /*
@@ -1557,6 +1578,7 @@ public class MainActivity extends Activity {
         manager.getClass().getMethod("createNotificationChannel", channelClass).invoke(manager, channel);
       }
       Intent open = new Intent(this, MainActivity.class);
+      open.putExtra("openMessages", true);
       open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
       int flags = PendingIntent.FLAG_UPDATE_CURRENT;
       if (apiLevel() >= 23) flags |= 0x04000000;
@@ -1711,7 +1733,7 @@ public class MainActivity extends Activity {
 
           refreshMessages();
 
-          if (currentPage != 2) {
+          if (!activityVisible || currentPage != 2) {
             showMessageNotification(from, body);
           }
         });
