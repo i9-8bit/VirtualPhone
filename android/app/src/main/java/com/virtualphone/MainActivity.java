@@ -134,17 +134,7 @@ public class MainActivity extends Activity {
 
     buildApp();
     if (getIntent() != null && getIntent().getBooleanExtra("openMessages", false)) showPage(2);
-    requestNotificationPermissionIfNeeded();
-
-    if (apiLevel() >= 23 &&
-            checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                    != PackageManager.PERMISSION_GRANTED) {
-
-      requestPermissions(
-              new String[]{Manifest.permission.RECORD_AUDIO},
-              7
-      );
-    }
+    requestRuntimePermissions();
   }
 
   @Override
@@ -1606,11 +1596,24 @@ public class MainActivity extends Activity {
   // MESSAGE NOTIFICATIONS
   // =========================
 
-  private void requestNotificationPermissionIfNeeded() {
+  private void requestRuntimePermissions() {
     if (apiLevel() >= 33) {
       try {
+        ArrayList<String> missing = new ArrayList<>();
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+          missing.add(Manifest.permission.RECORD_AUDIO);
+        }
         if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-          requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 8);
+          missing.add("android.permission.POST_NOTIFICATIONS");
+        }
+        if (!missing.isEmpty()) {
+          requestPermissions(missing.toArray(new String[missing.size()]), 8);
+        }
+      } catch (Exception ignored) {}
+    } else if (apiLevel() >= 23) {
+      try {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+          requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7);
         }
       } catch (Exception ignored) {}
     }
