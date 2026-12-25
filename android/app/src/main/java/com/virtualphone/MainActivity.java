@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
   private static final String MESSAGE_CHANNEL_ID = "virtualphone_messages";
   private FrameLayout appFrame;
   private ImageView backgroundImage;
+  private Bitmap backgroundBitmap;
   private View dimOverlay;
   private String backgroundPreset = "midnight";
   private int backgroundDim = 55;
@@ -1230,6 +1231,7 @@ public class MainActivity extends Activity {
     Button reset = actionButton("Restore default background", CARD2);
     reset.setOnClickListener(v -> {
       backgroundPreset = "midnight";
+      if (backgroundBitmap != null) { backgroundBitmap.recycle(); backgroundBitmap = null; }
       new File(getFilesDir(), "virtualphone-background.jpg").delete();
       getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString("backgroundPreset", backgroundPreset).commit();
       applyAppBackground();
@@ -1312,6 +1314,7 @@ public class MainActivity extends Activity {
       bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out);
       out.flush();
       bitmap.recycle();
+      if (backgroundBitmap != null) { backgroundBitmap.recycle(); backgroundBitmap = null; }
       backgroundPreset = "photo";
       getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString("backgroundPreset", "photo").commit();
       applyAppBackground();
@@ -1337,9 +1340,11 @@ public class MainActivity extends Activity {
       while (options.outWidth / (sample * 2) > targetW || options.outHeight / (sample * 2) > targetH) sample *= 2;
       options.inJustDecodeBounds = false;
       options.inSampleSize = sample;
-      Bitmap bitmap = BitmapFactory.decodeFile(photo.getAbsolutePath(), options);
-      if (bitmap != null) {
-        backgroundImage.setImageBitmap(bitmap);
+      if (backgroundBitmap == null || backgroundBitmap.isRecycled()) {
+        backgroundBitmap = BitmapFactory.decodeFile(photo.getAbsolutePath(), options);
+      }
+      if (backgroundBitmap != null) {
+        backgroundImage.setImageBitmap(backgroundBitmap);
         backgroundImage.setScaleType(backgroundFit ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
         backgroundImage.setVisibility(View.VISIBLE);
         appFrame.setBackgroundColor(Color.BLACK);
@@ -1350,6 +1355,7 @@ public class MainActivity extends Activity {
     } else {
       backgroundImage.setImageDrawable(null);
       backgroundImage.setVisibility(View.GONE);
+      if (backgroundBitmap != null) { backgroundBitmap.recycle(); backgroundBitmap = null; }
       int color = BG;
       if ("slate".equals(backgroundPreset)) color = Color.rgb(22, 27, 36);
       else if ("ocean".equals(backgroundPreset)) color = Color.rgb(8, 28, 45);
@@ -2358,6 +2364,7 @@ public class MainActivity extends Activity {
   protected void onDestroy() {
 
     stopAudio();
+    if (backgroundBitmap != null) { backgroundBitmap.recycle(); backgroundBitmap = null; }
 
     if (ws != null) {
       ws.close();
